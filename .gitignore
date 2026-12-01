@@ -1,0 +1,5 @@
+.venv/
+.venv-outside-docker/
+fixmate.db
+server.log
+__pycache__/

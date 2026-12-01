@@ -1,0 +1,672 @@
+/* ============================================================
+   FixMate styles — uses ONLY the techniques taught in
+   Lab 01 to Lab 07:
+     - external stylesheet, class / id / element selectors (Lab 06)
+     - :hover, :focus, :nth-child, descendant selectors (Lab 06)
+     - @import for a Google Font with fallbacks (Lab 06)
+     - box model + universal reset with box-sizing (Lab 07)
+     - inline-block cards, floats, sticky header,
+       absolute "badge" on a relative parent,
+       border-radius, box-shadow, transition on cards (Lab 07)
+
+   Not used on purpose: Flexbox, Grid, media queries and CSS
+   variables — those are taught in Lab 08 and later, and the
+   lab manual says so. Widths are % based so the pages still
+   reflow on small screens.
+
+   Palette (from the design reference):
+     page cream   #F7F1E6      card cream  #FFFDF7
+     charcoal     #26221C      charcoal 2  #3A362F
+     mustard      #F0A830      soft mustard #F8E7C2
+     border       #E8DECB      muted text  #6F6555
+   ============================================================ */
+@import url("https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;700;800;900&display=swap");
+
+/* the box-model reset exactly as taught in Lab 07 */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Nunito", "Trebuchet MS", sans-serif;
+    background-color: #f7f1e6;
+    color: #26221c;
+    line-height: 1.6;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 16px;
+}
+
+.section {
+    padding: 28px 0;
+}
+
+/* ---------- headings ---------- */
+
+.section-title {
+    font-size: 1.6rem;
+    font-weight: 900;
+    margin-bottom: 18px;
+}
+
+.spark {
+    color: #f0a830;
+    margin-right: 6px;
+}
+
+.page-title {
+    font-size: 2.5rem;
+    font-weight: 900;
+    line-height: 1.1;
+    margin-top: 10px;
+}
+
+/* ---------- navbar: sticky header (Lab 07) ---------- */
+
+.navbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background-color: #f7f1e6;
+    border-bottom: 1px solid #e8decb;
+    padding: 10px 0;
+}
+
+.navbar .container {
+    margin: 0 auto;
+}
+
+.logo,
+.search-form,
+.nav-links {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.logo {
+    text-decoration: none;
+    color: #26221c; /* links are blue by default; the logo should match the text */
+    margin-right: 14px;
+}
+
+.logo svg,
+.logo-name {
+    vertical-align: middle;
+}
+
+.logo-name {
+    font-size: 1.6rem;
+    font-weight: 900;
+}
+
+.search-form {
+    width: 36%;
+    min-width: 200px;
+    margin-right: 2%;
+}
+
+.search-input {
+    width: 100%;
+    border: 1px solid #e8decb;
+    background-color: #fffdf7;
+    border-radius: 999px;
+    padding: 10px 18px;
+    font-family: inherit;
+    font-size: 1rem;
+}
+
+.search-input:focus {
+    outline: 2px solid #f0a830;
+}
+
+.nav-link {
+    display: inline-block;
+    padding: 8px 14px;
+    border-radius: 999px;
+    text-decoration: none;
+    color: #26221c;
+    font-weight: 800;
+    white-space: nowrap; /* a pill never breaks in the middle of a word */
+}
+
+.nav-link:hover {
+    background-color: #f8e7c2;
+}
+
+.nav-link.active {
+    background-color: #26221c;
+    color: #fffdf7;
+}
+
+/* ---------- buttons ---------- */
+
+.button {
+    display: inline-block;
+    background-color: #f0a830;
+    color: #26221c;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 26px;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 900;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap; /* keep the label and its arrow on one line */
+}
+
+.button:hover {
+    background-color: #de9722;
+}
+
+.button-dark {
+    background-color: #26221c;
+    color: #fffdf7;
+}
+
+.button-dark:hover {
+    background-color: #3a362f;
+}
+
+.button-small {
+    padding: 7px 16px;
+    font-size: 0.85rem;
+}
+
+/* ---------- hero: two float columns (Lab 07) ---------- */
+
+.hero {
+    padding: 40px 0 10px;
+    overflow: hidden; /* contains the two floats */
+}
+
+.hero-left {
+    float: left;
+    width: 55%;
+}
+
+.hero-right {
+    float: right;
+    width: 43%;
+}
+
+.illustration-box {
+    text-align: center;
+}
+
+.hero-art {
+    width: 100%;
+    max-width: 460px;
+}
+
+/* the small handwritten note sits above the illustration */
+.scribble {
+    font-family: "Caveat", "Comic Sans MS", cursive;
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.1;
+    transform: rotate(3deg);
+    text-align: center;
+    margin-bottom: 4px;
+}
+
+.badge {
+    display: inline-block;
+    background-color: #f8e7c2;
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-weight: 800;
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+.hero-title {
+    font-size: 3.4rem;
+    font-weight: 900;
+    line-height: 1.05;
+    margin-top: 16px;
+}
+
+.hero-sub {
+    font-size: 1.8rem;
+    font-weight: 900;
+    margin-top: 4px;
+}
+
+.hero-text {
+    color: #6f6555;
+    font-size: 1.1rem;
+    max-width: 360px;
+    margin: 14px 0 22px;
+}
+
+/* ---------- service cards (inline-block, Lab 07) ---------- */
+
+.service-card {
+    display: inline-block;
+    width: 48%;
+    vertical-align: top;
+    margin: 1% 0 1% 1%;
+    padding: 20px;
+    border-radius: 22px;
+    border: 1px solid #e8decb;
+    box-shadow: 0 10px 24px rgba(38, 34, 28, 0.08);
+    transition:
+        transform 0.3s,
+        box-shadow 0.3s;
+}
+
+.service-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 16px 30px rgba(38, 34, 28, 0.14);
+}
+
+.service-card.dark {
+    background-color: #26221c;
+    color: #fffdf7;
+    border: none;
+}
+
+.service-card.light {
+    background-color: #fffdf7;
+}
+
+.service-title {
+    font-size: 1.25rem;
+    font-weight: 900;
+}
+
+.service-desc {
+    opacity: 0.75;
+    font-weight: 600;
+}
+
+.service-price {
+    font-weight: 800;
+    font-size: 0.9rem;
+    opacity: 0.9;
+}
+
+/* round arrow button at the bottom of each card */
+.icon-button {
+    display: inline-block;
+    width: 42px;
+    height: 42px;
+    line-height: 42px;
+    text-align: center;
+    border-radius: 50%;
+    margin-top: 8px;
+    font-size: 1.1rem;
+    font-weight: 900;
+    text-decoration: none;
+}
+
+.icon-button:hover {
+    opacity: 0.85;
+}
+
+.dark .icon-button {
+    background-color: #fffdf7;
+    color: #26221c;
+}
+
+.light .icon-button {
+    background-color: #26221c;
+    color: #fffdf7;
+}
+
+/* ---------- AI panel ---------- */
+
+.ai-panel {
+    background-color: #26221c;
+    color: #fffdf7;
+    border-radius: 24px;
+    padding: 26px;
+    margin-top: 18px;
+}
+
+.ai-panel-head {
+    margin-bottom: 10px;
+}
+
+.ai-panel-head svg,
+.ai-panel-head div {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.ai-panel-title {
+    font-size: 1.35rem;
+    font-weight: 900;
+}
+
+.ai-panel-text {
+    color: #cfc8bc;
+    font-size: 0.95rem;
+}
+
+/* input pill: wide text field + round arrow button */
+.ai-form {
+    background-color: #fffdf7;
+    border-radius: 999px;
+    padding: 6px 6px 6px 18px;
+    margin: 14px 0;
+}
+
+.ai-input {
+    width: 78%;
+    border: none;
+    font-family: inherit;
+    font-size: 1rem;
+    color: #26221c;
+    outline: none;
+    vertical-align: middle;
+}
+
+.ai-submit {
+    display: inline-block;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: none;
+    background-color: #f0a830;
+    color: #26221c;
+    font-size: 1.05rem;
+    font-weight: 900;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.ai-submit:hover {
+    background-color: #de9722;
+}
+
+/* "line --- or --- line" row */
+.ai-divider {
+    text-align: center;
+    color: #8b8375;
+    margin: 12px 0;
+}
+
+.ai-line {
+    display: inline-block;
+    width: 70px;
+    height: 1px;
+    background-color: #4a453d;
+    vertical-align: middle;
+}
+
+.ai-or {
+    margin: 0 12px;
+}
+
+.ai-quick {
+    display: inline-block;
+    width: 31%;
+    margin: 0 1% 8px 1%;
+    background-color: #3a362f;
+    color: #ede7db;
+    border: 1px solid #4a453d;
+    border-radius: 999px;
+    padding: 10px 12px;
+    text-align: center;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.ai-quick:hover {
+    background-color: #454038;
+}
+
+/* ---------- why choose + closing call to action ---------- */
+
+.why-band {
+    overflow: hidden; /* contains the two floats */
+}
+
+.why-left {
+    float: left;
+    width: 58%;
+}
+
+.why-cta {
+    float: right;
+    width: 38%;
+    background-color: #f8e7c2;
+    border-radius: 26px;
+    padding: 26px;
+    text-align: center;
+}
+
+.why-item {
+    display: inline-block;
+    width: 31%;
+    vertical-align: top;
+    padding: 12px 10px;
+}
+
+.why-item svg {
+    display: block; /* icon above the text */
+    margin-bottom: 10px;
+}
+
+.why-title {
+    font-weight: 800;
+    font-size: 0.95rem;
+}
+
+.cta-scribble {
+    font-family: "Caveat", "Comic Sans MS", cursive;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-bottom: 16px;
+}
+
+/* ---------- data tables (rates + bookings) ---------- */
+
+.data-card {
+    background-color: #fffdf7;
+    border: 1px solid #e8decb;
+    border-radius: 22px;
+    padding: 8px 22px 18px;
+    box-shadow: 0 10px 24px rgba(38, 34, 28, 0.08);
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.data-table th {
+    text-align: left;
+    padding: 14px 10px;
+    border-bottom: 2px solid #26221c;
+}
+
+.data-table td {
+    padding: 13px 10px;
+    border-bottom: 1px solid #e8decb;
+}
+
+/* zebra rows, exactly like Lab 06 */
+.data-table tbody tr:nth-child(even) {
+    background-color: #f7f1e6;
+}
+
+.rates-price {
+    font-weight: 900;
+}
+
+/* status pills inside the bookings table */
+.status-chip {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.status-pending {
+    background-color: #f8e7c2;
+}
+.status-cancelled {
+    background-color: #ede6d8;
+    color: #6f6555;
+}
+
+/* ---------- forms (book / account pages) ---------- */
+
+.form-card {
+    background-color: #fffdf7;
+    border: 1px solid #e8decb;
+    border-radius: 22px;
+    padding: 26px;
+    box-shadow: 0 10px 24px rgba(38, 34, 28, 0.08);
+    max-width: 520px;
+}
+
+/* fieldset styling, as practised in Lab 06 Task 5 */
+fieldset {
+    border: 1px solid #e8decb;
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+legend {
+    font-weight: 800;
+    padding: 0 8px;
+}
+
+.field {
+    margin-bottom: 16px;
+}
+
+.label {
+    display: block;
+    font-weight: 800;
+    margin-bottom: 6px;
+}
+
+.input {
+    width: 100%;
+    max-width: 340px;
+    border: 1px solid #e8decb;
+    border-radius: 14px;
+    padding: 11px 14px;
+    font-family: inherit;
+    font-size: 1rem;
+    background-color: #fffdf7;
+}
+
+.input:focus {
+    outline: 2px solid #f0a830;
+}
+
+/* ---------- messages ---------- */
+
+.message {
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin-top: 14px;
+    font-weight: 700;
+}
+
+.message-error {
+    background-color: #f9e3dc;
+    color: #8c3b25;
+}
+
+.message-ok {
+    background-color: #f8e7c2;
+}
+
+/* ---------- AI question + result cards ---------- */
+
+.question-card {
+    background-color: #fffdf7;
+    border: 1px solid #e8decb;
+    border-radius: 18px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    max-width: 640px;
+}
+
+.question-text {
+    font-weight: 800;
+    margin-bottom: 10px;
+}
+
+.answer-option {
+    display: inline-block;
+    border: 1px solid #e8decb;
+    background-color: #fffdf7;
+    padding: 8px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-weight: 700;
+    margin-right: 12px;
+}
+
+.answer-option:hover {
+    background-color: #f8e7c2;
+}
+
+.result-card {
+    background-color: #26221c;
+    color: #fffdf7;
+    border-radius: 20px;
+    padding: 22px 26px;
+    margin-top: 16px;
+    max-width: 640px;
+}
+
+.result-label {
+    color: #f0a830;
+    font-weight: 900;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+}
+
+.result-text {
+    margin-bottom: 16px;
+}
+
+.result-note {
+    color: #bdb5a6;
+    font-size: 0.9rem;
+}
+
+/* ---------- footer ---------- */
+
+.footer {
+    background-color: #26221c;
+    color: #bdb5a6;
+    margin-top: 40px;
+    padding: 28px 0;
+    clear: both; /* sits below the floated sections */
+}
+
+.footer-brand {
+    color: #fffdf7;
+    font-weight: 900;
+    font-size: 1.1rem;
+    margin-bottom: 6px;
+}
+
+.footer-note {
+    font-size: 0.9rem;
+}
+
+.footer a {
+    color: #f8e7c2;
+}

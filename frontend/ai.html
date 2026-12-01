@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FixMate - AI Home Troubleshooter</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+
+    <!-- ===== Top navigation ===== -->
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a class="logo" href="index.html">
+                <svg width="40" height="38" viewBox="0 0 48 46" aria-hidden="true">
+                    <path d="M6 22 L24 6 L42 22" fill="none" stroke="#26221C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M11 20 V40 H37 V20" fill="none" stroke="#26221C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="21" cy="30" r="4.5" fill="none" stroke="#F0A830" stroke-width="3.5"/>
+                    <path d="M24.5 26.5 L31 33" stroke="#F0A830" stroke-width="3.5" stroke-linecap="round"/>
+                </svg>
+                <span class="logo-name">FixMate</span>
+            </a>
+
+            <form class="search-form" action="index.html" method="get">
+                <input class="search-input" type="text" name="q" placeholder="Search for services...">
+            </form>
+
+            <nav class="nav-links">
+                <a class="nav-link" href="index.html">Home</a>
+                <a class="nav-link" href="index.html#services">Services</a>
+                <a class="nav-link active" href="ai.html">AI Troubleshooter</a>
+                <a class="nav-link" href="bookings.html">My Bookings</a>
+                <a class="nav-link" href="account.html">Account</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ===== Troubleshooter ===== -->
+    <section class="section">
+        <div class="container">
+            <span class="badge">🤖 Instant help, no wait</span>
+            <h1 class="page-title">AI Home Troubleshooter ✦</h1>
+            <p class="hero-text">Describe your problem, answer a few questions, and get a possible cause and fix.</p>
+
+            <div class="ai-panel">
+                <div class="ai-panel-head">
+                    <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
+                        <path d="M24 13 v-5" stroke="#F0A830" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="24" cy="6" r="3" fill="#F0A830"/>
+                        <rect x="8" y="13" width="32" height="26" rx="10" fill="#FFFDF7"/>
+                        <circle cx="18" cy="25" r="3.2" fill="#26221C"/>
+                        <circle cx="30" cy="25" r="3.2" fill="#26221C"/>
+                        <path d="M19 32 q5 4 10 0" stroke="#26221C" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                    </svg>
+                    <div>
+                        <h3 class="ai-panel-title">What is wrong at home?</h3>
+                        <p class="ai-panel-text">Tell us in your own words, or pick a category below.</p>
+                    </div>
+                </div>
+
+                <form class="ai-form" id="ai-form">
+                    <input class="ai-input" id="complaint-input" type="text" placeholder="e.g. My AC is not cooling...">
+                    <button class="ai-submit" id="start-button" type="submit" aria-label="Ask the assistant">→</button>
+                </form>
+
+                <div class="ai-divider"><span class="ai-line"></span><span class="ai-or">or</span><span class="ai-line"></span></div>
+
+                <div class="ai-quick-row">
+                    <button class="ai-quick" type="button" onclick="startWithCategory('ac')">AC Problem</button>
+                    <button class="ai-quick" type="button" onclick="startWithCategory('electrician')">Electrical Issue</button>
+                    <button class="ai-quick" type="button" onclick="startWithCategory('plumber')">Plumbing Issue</button>
+                </div>
+            </div>
+
+            <p class="message message-error" id="ai-message" hidden></p>
+
+            <div id="questions-box" hidden>
+                <h2 class="section-title" id="questions-title"></h2>
+                <div id="question-list"></div>
+                <button class="button" id="diagnose-button" type="button">Get Diagnosis →</button>
+            </div>
+
+            <div class="result-card" id="result-box" hidden></div>
+        </div>
+    </section>
+
+    <!-- ===== Footer ===== -->
+    <footer class="footer">
+        <div class="container">
+            <p class="footer-brand">FixMate — Your Home. Our Care.</p>
+            <p class="footer-note">The troubleshooter is a rule-based expert system, not a chatbot.</p>
+        </div>
+    </footer>
+
+    <script>
+        // The AI flow, step by step:
+        //   1. the complaint goes to POST /api/ai/start
+        //   2. the backend guesses the category and returns the questions
+        //   3. the answers go to POST /api/ai/diagnose
+        //   4. the backend matches the answers against its rules
+        var currentCategory = "";
+        var aiMessage = document.getElementById("ai-message");
+        var questionsBox = document.getElementById("questions-box");
+        var resultBox = document.getElementById("result-box");
+        var complaintInput = document.getElementById("complaint-input");
+
+        // --- step 1 + 2: send the complaint text ---
+        function startWithText(text) {
+            fetch("/api/ai/start", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text: text })
+            })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                if (data.error) {
+                    aiMessage.hidden = false;
+                    aiMessage.textContent = data.error;
+                } else {
+                    aiMessage.hidden = true;
+                    showQuestions(data.category, data.questions);
+                }
+            });
+        }
+
+        // --- step 2, the other way round: category chosen directly ---
+        function startWithCategory(category) {
+            fetch("/api/ai/questions/" + category)
+                .then(function (response) { return response.json(); })
+                .then(function (data) {
+                    aiMessage.hidden = true;
+                    showQuestions(data.category, data.questions);
+                });
+        }
+
+        function showQuestions(category, questions) {
+            currentCategory = category;
+            resultBox.hidden = true;
+            questionsBox.hidden = false;
+            document.getElementById("questions-title").textContent =
+                "Answer these " + questions.length + " questions";
+
+            var list = document.getElementById("question-list");
+            list.innerHTML = "";
+
+            for (var i = 0; i < questions.length; i++) {
+                var question = questions[i];
+                var block = document.createElement("div");
+                block.className = "question-card";
+
+                block.innerHTML =
+                    '<p class="question-text">' + (i + 1) + ". " + question.text + '</p>' +
+                    '<label class="answer-option"><input type="radio" name="' + question.id + '" value="yes"> Yes</label>' +
+                    '<label class="answer-option"><input type="radio" name="' + question.id + '" value="no" checked> No</label>';
+
+                list.appendChild(block);
+            }
+
+            questionsBox.scrollIntoView();
+        }
+
+        // --- step 3 + 4: send the answers, show the result ---
+        document.getElementById("diagnose-button").addEventListener("click", function () {
+            var answers = {};
+            var inputs = document.querySelectorAll("#question-list input:checked");
+
+            for (var i = 0; i < inputs.length; i++) {
+                answers[inputs[i].name] = inputs[i].value;
+            }
+
+            fetch("/api/ai/diagnose", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ category: currentCategory, answers: answers })
+            })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                resultBox.hidden = false;
+                resultBox.innerHTML =
+                    '<p class="result-label">Possible problem</p>' +
+                    '<p class="result-text">' + data.problem + '</p>' +
+                    '<p class="result-label">What to do</p>' +
+                    '<p class="result-text">' + data.solution + '</p>' +
+                    '<p class="result-note">Matched ' + data.matched_conditions + ' of ' +
+                    data.total_questions + ' conditions.</p>';
+                resultBox.scrollIntoView();
+            });
+        });
+
+        // pressing Enter in the input works like pressing the arrow button
+        document.getElementById("ai-form").addEventListener("submit", function (event) {
+            event.preventDefault();
+            startWithText(complaintInput.value);
+        });
+
+        // The home page sends people here as ai.html?text=... or
+        // ai.html?category=... — if so, start that flow right away.
+        var params = new URLSearchParams(window.location.search);
+        var urlCategory = params.get("category");
+        var urlText = params.get("text");
+
+        if (urlCategory) {
+            startWithCategory(urlCategory);
+        } else if (urlText) {
+            complaintInput.value = urlText;
+            startWithText(urlText);
+        }
+    </script>
+
+</body>
+</html>

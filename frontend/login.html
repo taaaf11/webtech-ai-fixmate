@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FixMate - Login</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+
+    <!-- ===== Top navigation ===== -->
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a class="logo" href="index.html">
+                <svg width="40" height="38" viewBox="0 0 48 46" aria-hidden="true">
+                    <path d="M6 22 L24 6 L42 22" fill="none" stroke="#26221C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M11 20 V40 H37 V20" fill="none" stroke="#26221C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="21" cy="30" r="4.5" fill="none" stroke="#F0A830" stroke-width="3.5"/>
+                    <path d="M24.5 26.5 L31 33" stroke="#F0A830" stroke-width="3.5" stroke-linecap="round"/>
+                </svg>
+                <span class="logo-name">FixMate</span>
+            </a>
+
+            <form class="search-form" action="index.html" method="get">
+                <input class="search-input" type="text" name="q" placeholder="Search for services...">
+            </form>
+
+            <nav class="nav-links">
+                <a class="nav-link" href="index.html">Home</a>
+                <a class="nav-link" href="index.html#services">Services</a>
+                <a class="nav-link" href="ai.html">AI Troubleshooter</a>
+                <a class="nav-link" href="bookings.html">My Bookings</a>
+                <a class="nav-link active" href="account.html">Account</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ===== Login / Register ===== -->
+    <section class="section">
+        <div class="container">
+            <span class="badge">🔒 Your bookings, only for you</span>
+            <h1 class="page-title">Login</h1>
+            <p class="hero-text">Log in with your phone number and password, or make an account below. The password is stored only as a hash.</p>
+
+            <div class="form-card">
+                <!-- login form, same shape as the Lab 05 login task -->
+                <form id="login-form">
+                    <fieldset>
+                        <legend>Log in</legend>
+
+                        <div class="field">
+                            <label class="label" for="login-phone">Phone number</label>
+                            <input class="input" id="login-phone" type="tel"
+                                   required pattern="[0-9]{10,15}"
+                                   title="10 to 15 digits, for example 03001234567"
+                                   placeholder="03001234567">
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="login-password">Password</label>
+                            <input class="input" id="login-password" type="password" required>
+                        </div>
+
+                        <button class="button" type="submit">Log in →</button>
+                    </fieldset>
+                </form>
+
+                <!-- register form -->
+                <form id="register-form">
+                    <fieldset>
+                        <legend>New here? Create an account</legend>
+
+                        <div class="field">
+                            <label class="label" for="register-name">Your name</label>
+                            <input class="input" id="register-name" type="text"
+                                   required minlength="2" placeholder="Ali Khan">
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="register-phone">Phone number</label>
+                            <input class="input" id="register-phone" type="tel"
+                                   required pattern="[0-9]{10,15}"
+                                   title="10 to 15 digits, for example 03001234567"
+                                   placeholder="03001234567">
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="register-password">Password (at least 8 characters)</label>
+                            <input class="input" id="register-password" type="password"
+                                   required minlength="8">
+                        </div>
+
+                        <button class="button button-dark" type="submit">Create account →</button>
+                    </fieldset>
+                </form>
+            </div>
+
+            <p class="message message-error" id="auth-message" hidden></p>
+        </div>
+    </section>
+
+    <!-- ===== Footer ===== -->
+    <footer class="footer">
+        <div class="container">
+            <p class="footer-brand">FixMate — Your Home. Our Care.</p>
+            <p class="footer-note">Passwords are stored as hashes, never as plain text.</p>
+        </div>
+    </footer>
+
+    <script>
+        var authMessage = document.getElementById("auth-message");
+
+        function showError(text) {
+            authMessage.hidden = false;
+            authMessage.textContent = text;
+        }
+
+        function postJSON(url, body) {
+            return fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            })
+            .then(function (response) { return response.json(); })
+            .then(function (result) {
+                if (result.error) {
+                    showError(result.error);
+                    return null;
+                }
+                // success: go straight to your bookings
+                window.location.href = "bookings.html";
+                return result;
+            });
+        }
+
+        document.getElementById("login-form").addEventListener("submit", function (event) {
+            event.preventDefault();   // stop the browser from reloading the page
+            postJSON("/api/login", {
+                phone: document.getElementById("login-phone").value,
+                password: document.getElementById("login-password").value
+            });
+        });
+
+        document.getElementById("register-form").addEventListener("submit", function (event) {
+            event.preventDefault();
+            postJSON("/api/register", {
+                name: document.getElementById("register-name").value,
+                phone: document.getElementById("register-phone").value,
+                password: document.getElementById("register-password").value
+            });
+        });
+    </script>
+
+</body>
+</html>

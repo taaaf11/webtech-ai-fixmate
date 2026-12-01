@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>FixMate</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="page">
+
+    <h1 id="site-title">FixMate</h1>
+    <p class="tagline">Home services at your door</p>
+
+    <table id="service-table">
+        <tr>
+            <th class="cell">Service</th>
+            <th class="cell">Price (PKR)</th>
+        </tr>
+        {% for service in services %}
+        <tr>
+            <td class="cell">{{ service["name"] }}</td>
+            <td class="cell">{{ service["price"] }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+</body>
+</html>
