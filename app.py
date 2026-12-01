@@ -10,6 +10,12 @@ import ai_rules
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_FILE = os.path.join(BASE_DIR, "fixmate.db")
 
+# On serverless hosts (like Vercel) the project folder is READ-ONLY, so the
+# database file cannot be created next to the code. There we keep it in the
+# writable /tmp folder instead. Locally nothing changes.
+if not os.access(BASE_DIR, os.W_OK):
+    DB_FILE = "/tmp/fixmate.db"
+
 # The "frontend" folder holds plain HTML files. Flask serves them as static
 # files, so the browser opens http://127.0.0.1:5000/index.html directly.
 # There are no Jinja templates: the pages are pure HTML and talk to the

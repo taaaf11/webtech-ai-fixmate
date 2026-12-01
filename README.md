@@ -106,3 +106,15 @@ To add a rule, add one dictionary to `RULES` in `ai_rules.py` — no code change
   lookup was removed: anyone could read another person's bookings).
 - If you get `attempt to write a readonly database`, delete `fixmate.db` and start the app again.
 - Turn `debug=True` off in `app.py` before the final demo.
+
+## Deploying on Vercel (demo only)
+
+- Vercel runs `app.py` as a **serverless function** with a read-only project
+  folder, so the app keeps its SQLite file in `/tmp` there instead
+  (handled in `app.py` — locally the database stays next to the code).
+- Set the environment variable `SECRET_KEY` in the Vercel project settings
+  (a long random string). Without it, every instance invents its own key
+  and logins stop working between requests.
+- Be honest in the report: the Vercel database is temporary — bookings can
+  disappear when a fresh instance starts. For real use, host on Render or
+  PythonAnywhere, or use a hosted database.
