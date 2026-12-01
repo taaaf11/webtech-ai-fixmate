@@ -2,4 +2,5 @@
 .venv-outside-docker/
 fixmate.db
 server.log
+jev.env
 __pycache__/

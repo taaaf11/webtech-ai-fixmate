@@ -1,3 +1,4 @@
+import json
 import os
 import secrets
 import sqlite3
@@ -5,7 +6,8 @@ import sqlite3
 from flask import Flask, jsonify, request, send_from_directory, session
 from werkzeug.security import generate_password_hash, check_password_hash
 
-import ai_rules
+import ai_rules_newer as ai_kb
+import jev
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_FILE = os.path.join(BASE_DIR, "fixmate.db")
@@ -79,6 +81,21 @@ def setup_database():
             password_hash TEXT NOT NULL
         )
     """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS messages (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id    INTEGER NOT NULL,
+            role       TEXT NOT NULL,
+            content    TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+
+    # the escalations table may pre-date the chat transcript column
+    escalation_columns = [row[1] for row in conn.execute("PRAGMA table_info(escalations)")]
+    if "transcript" not in escalation_columns:
+        conn.execute("ALTER TABLE escalations ADD COLUMN transcript TEXT")
 
     count = conn.execute("SELECT COUNT(*) FROM services").fetchone()[0]
     if count == 0:
@@ -285,6 +302,28 @@ def api_list_bookings():
     return jsonify([dict(row) for row in rows])
 
 
+@app.route("/api/escalations")
+def api_list_escalations():
+    """The logged-in user's own escalation cases, newest first."""
+    gate = login_required()
+    if gate:
+        return gate
+    user = current_user()
+
+    conn = get_db()
+    rows = conn.execute(
+        """
+        SELECT id, complaint, description, notes, category, status, created_at
+        FROM escalations
+        WHERE user_id = ?
+        ORDER BY id DESC
+        """,
+        (user["id"],),
+    ).fetchall()
+    conn.close()
+    return jsonify([dict(row) for row in rows])
+
+
 @app.route("/api/bookings/<int:booking_id>/cancel", methods=["POST"])
 def api_cancel_booking(booking_id):
     user = current_user()
@@ -306,81 +345,179 @@ def api_cancel_booking(booking_id):
 
 
 # ------------------------------------------------------------
-#  AI API  (rule-based expert system)
+#  Jev API  (conversational troubleshooting assistant)
+#
+#  Every route requires a logged-in user. The conversation lives in the
+#  messages table (one ongoing conversation per user), so history survives
+#  reloads and new logins and can never leak across users.
 # ------------------------------------------------------------
 
-@app.route("/api/ai/categories")
-def api_ai_categories():
-    return jsonify(ai_rules.CATEGORIES)
+MAX_HISTORY_FOR_MODEL = 20   # messages sent to the model (user+assistant)
+MAX_TRANSCRIPT_FOR_ESCALATION = 40
 
 
-def questions_for(category):
-    """Return the questions of one category, or None if unknown."""
-    return ai_rules.QUESTIONS.get(category)
+def login_required():
+    """Return a 401 response when nobody is logged in, else None."""
+    if current_user() is None:
+        return jsonify({"error": "Please log in first."}), 401
+    return None
 
 
-@app.route("/api/ai/start", methods=["POST"])
-def api_ai_start():
-    """The customer writes a complaint; we detect the category and send the questions."""
+def _save_message(user_id, role, content):
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO messages (user_id, role, content) VALUES (?, ?, ?)",
+        (user_id, role, content),
+    )
+    conn.commit()
+    conn.close()
+
+
+def _load_messages(user_id, limit=None):
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT role, content, created_at FROM messages WHERE user_id = ? ORDER BY id",
+        (user_id,),
+    ).fetchall()
+    conn.close()
+    messages = [dict(row) for row in rows]
+    return messages[-limit:] if limit else messages
+
+
+@app.route("/api/jev/message", methods=["POST"])
+def api_jev_message():
+    gate = login_required()
+    if gate:
+        return gate
+    user = current_user()
+
     data = request.get_json(silent=True) or {}
-    text = str(data.get("text", "")).strip()
+    message = str(data.get("message", "")).strip()
+    if not message:
+        return jsonify({"error": "Please type a message."}), 400
+    if len(message) > 2000:
+        message = message[:2000]
 
-    category = ai_rules.detect_category(text)
-    if category is None:
-        return jsonify({"error": "I could not understand the problem. Please pick a category."}), 400
+    # the user's message is saved first, so the conversation stays intact
+    # even if Jev is unavailable and the user retries later
+    _save_message(user["id"], "user", message)
 
-    return jsonify({
-        "category": category,
-        "questions": questions_for(category),
-    })
-
-
-@app.route("/api/ai/questions/<category>")
-def api_ai_questions(category):
-    questions = questions_for(category)
-    if questions is None:
-        return jsonify({"error": "Unknown category."}), 404
-    return jsonify({"category": category, "questions": questions})
-
-
-@app.route("/api/ai/diagnose", methods=["POST"])
-def api_ai_diagnose():
-    """The inference engine: match the answers against the rules and return the best one."""
-    data = request.get_json(silent=True) or {}
-    category = data.get("category")
-    answers = data.get("answers") or {}
-
-    rules = ai_rules.RULES.get(category)
-    if rules is None:
-        return jsonify({"error": "Unknown category."}), 400
-
-    best_rule = None
-    for rule in rules:
-        all_conditions_met = True
-        for question_id, expected in rule["when"].items():
-            if answers.get(question_id) != expected:
-                all_conditions_met = False
-                break
-        # Among all matching rules, keep the most specific one
-        # (the one that used the most questions).
-        if all_conditions_met:
-            if best_rule is None or len(rule["when"]) > len(best_rule["when"]):
-                best_rule = rule
-
-    if best_rule is None:
-        result = ai_rules.FALLBACK[category]
-        matched = 0
+    # --- safety gate: deterministic, runs before Jev is called ---
+    emergency = jev.fresh_emergency(message)
+    if emergency:
+        reply_text = emergency["message"]
+        scenario_payload = None
+        scenario_id = None
+        is_emergency = True
     else:
-        result = best_rule
-        matched = len(best_rule["when"])
+        # --- let Jev (the decision model) judge the conversation so far ---
+        history = _load_messages(user["id"], limit=MAX_HISTORY_FOR_MODEL)
+        assistant_turns = sum(1 for item in history if item["role"] == "assistant")
+
+        try:
+            analysis = jev.analyse(history)
+        except jev.JevUnavailable as exc:
+            # log the real reason (config missing, timeout, bad response) so
+            # server.log can tell us why the user saw "temporarily unavailable"
+            app.logger.warning("Jev unavailable: %s", exc)
+            return jsonify({
+                "error": "Jev is temporarily unavailable. Please try again in a moment."
+            }), 503
+
+        last_category = data.get("last_category")
+        reply_text, scenario_payload, scenario_id = jev.build_reply(
+            analysis, assistant_turns, last_category
+        )
+        is_emergency = False
+
+    _save_message(user["id"], "assistant", reply_text)
 
     return jsonify({
-        "category": category,
-        "problem": result["problem"],
-        "solution": result["solution"],
-        "matched_conditions": matched,
-        "total_questions": len(questions_for(category)),
+        "reply": reply_text,
+        "is_emergency": is_emergency,
+        "scenario": scenario_payload,
+        # the validated ID, so the escalation can carry the right context;
+        # the backend re-validates it on escalation anyway
+        "scenario_id": scenario_id if not is_emergency else None,
     })
+
+
+@app.route("/api/jev/history")
+def api_jev_history():
+    gate = login_required()
+    if gate:
+        return gate
+    user = current_user()
+    return jsonify({"messages": _load_messages(user["id"])})
+
+
+@app.route("/api/jev/reset", methods=["POST"])
+def api_jev_reset():
+    """Start a fresh conversation (clears only this user's messages)."""
+    gate = login_required()
+    if gate:
+        return gate
+    user = current_user()
+
+    conn = get_db()
+    conn.execute("DELETE FROM messages WHERE user_id = ?", (user["id"],))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/jev/escalate", methods=["POST"])
+def api_jev_escalate():
+    gate = login_required()
+    if gate:
+        return gate
+    user = current_user()
+
+    data = request.get_json(silent=True) or {}
+    description = str(data.get("description", "")).strip()
+    notes = str(data.get("notes", "")).strip()
+    scenario_id = data.get("scenario_id")
+
+    history = _load_messages(user["id"])
+    complaint = next(
+        (item["content"] for item in history if item["role"] == "user"),
+        "No complaint text was sent.",
+    )
+
+    if len(description) < 5:
+        return jsonify({"error": "Please describe the issue in a little more detail."}), 400
+
+    scenario = None
+    if scenario_id and scenario_id in ai_kb.SCENARIOS_BY_ID:
+        scenario = ai_kb.get_scenario(scenario_id)
+
+    transcript = json.dumps(history[-MAX_TRANSCRIPT_FOR_ESCALATION:])
+
+    conn = get_db()
+    cursor = conn.execute(
+        """
+        INSERT INTO escalations
+            (user_id, complaint, category, description, notes, transcript, status)
+        VALUES (?, ?, ?, ?, ?, ?, 'Open')
+        """,
+        (
+            user["id"],
+            complaint,
+            scenario["category"] if scenario else None,
+            description,
+            notes,
+            transcript,
+        ),
+    )
+    conn.commit()
+    escalation_id = cursor.lastrowid
+    conn.close()
+
+    return jsonify({
+        "id": escalation_id,
+        "status": "Open",
+        "message": "Your case was saved. A technician will review it and contact you.",
+    }), 201
 
 
 # ------------------------------------------------------------

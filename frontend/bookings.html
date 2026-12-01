@@ -61,6 +61,22 @@
                     <tbody id="booking-body"></tbody>
                 </table>
             </div>
+
+            <!-- your escalation cases from the AI Troubleshooter live here too -->
+            <div class="data-card" id="escalation-card" hidden>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th class="th">#</th>
+                            <th class="th">Complaint</th>
+                            <th class="th">Your description</th>
+                            <th class="th">Created</th>
+                            <th class="th">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="escalation-body"></tbody>
+                </table>
+            </div>
         </div>
     </section>
 
@@ -75,6 +91,7 @@
     <script>
         var message = document.getElementById("list-message");
         var bookingCard = document.getElementById("booking-card");
+        var escalationCard = document.getElementById("escalation-card");
 
         function showMessage(kind, text) {
             message.hidden = false;
@@ -82,39 +99,54 @@
             message.textContent = text;
         }
 
+        // user-typed text must not be dropped into innerHTML raw
+        function esc(text) {
+            var holder = document.createElement("div");
+            holder.textContent = text == null ? "" : text;
+            return holder.innerHTML;
+        }
+
+        function shortText(text, max) {
+            text = text == null ? "" : String(text);
+            return text.length > max ? text.slice(0, max) + "…" : text;
+        }
+
         // No phone number is typed any more: the backend already knows
-        // from the session cookie whose bookings these are.
-        function loadBookings() {
+        // from the session cookie whose bookings and escalations these are.
+        function loadAll() {
             var body = document.getElementById("booking-body");
+            var escalationBody = document.getElementById("escalation-body");
             body.innerHTML = "";
+            escalationBody.innerHTML = "";
             bookingCard.hidden = true;
+            escalationCard.hidden = true;
 
-            fetch("/api/bookings")
-                .then(function (response) {
-                    if (response.status === 401) {
-                        // not logged in: the login page explains itself
-                        window.location.href = "login.html";
-                        return null;
-                    }
-                    return response.json();
-                })
-                .then(function (bookings) {
-                    if (!bookings) { return; }
+            var bookingsPromise = fetch("/api/bookings").then(function (response) {
+                if (response.status === 401) {
+                    window.location.href = "login.html";
+                    return null;
+                }
+                return response.json();
+            });
 
-                    if (bookings.error) {
-                        showMessage("message-error", bookings.error);
-                        return;
-                    }
+            var escalationsPromise = fetch("/api/escalations").then(function (response) {
+                if (response.status === 401) { return null; }
+                return response.json();
+            });
 
-                    if (bookings.length === 0) {
-                        showMessage("message", "No bookings yet. Book a service from the home page!");
-                        return;
-                    }
+            Promise.all([bookingsPromise, escalationsPromise]).then(function (results) {
+                var bookings = results[0];
+                var escalations = results[1] || [];
+                if (!bookings) { return; }
 
-                    showMessage("message-ok",
-                        bookings.length === 1 ? "1 booking found." : bookings.length + " bookings found.");
+                if (bookings.error) {
+                    showMessage("message-error", bookings.error);
+                    return;
+                }
+
+                // ----- bookings table -----
+                if (bookings.length > 0) {
                     bookingCard.hidden = false;
-
                     for (var i = 0; i < bookings.length; i++) {
                         var booking = bookings[i];
                         var row = document.createElement("tr");
@@ -134,7 +166,40 @@
 
                         body.appendChild(row);
                     }
-                });
+                }
+
+                // ----- escalations table -----
+                if (escalations.length > 0) {
+                    escalationCard.hidden = false;
+                    for (var j = 0; j < escalations.length; j++) {
+                        var escalation = escalations[j];
+                        var escalationRow = document.createElement("tr");
+
+                        escalationRow.innerHTML =
+                            '<td class="td">' + escalation.id + '</td>' +
+                            '<td class="td">' + esc(shortText(escalation.complaint, 50)) + '</td>' +
+                            '<td class="td">' + esc(shortText(escalation.description, 70)) + '</td>' +
+                            '<td class="td">' + (escalation.created_at || "").slice(0, 16).replace("T", " ") + '</td>' +
+                            '<td class="td"><span class="status-chip status-pending">' + escalation.status + '</span></td>';
+
+                        escalationBody.appendChild(escalationRow);
+                    }
+                }
+
+                // ----- summary line -----
+                var parts = [];
+                if (bookings.length > 0) {
+                    parts.push(bookings.length === 1 ? "1 booking" : bookings.length + " bookings");
+                }
+                if (escalations.length > 0) {
+                    parts.push(escalations.length === 1 ? "1 escalation case" : escalations.length + " escalation cases");
+                }
+                if (parts.length === 0) {
+                    showMessage("message", "Nothing yet. Book a service from the home page, or talk to Jev first!");
+                } else {
+                    showMessage("message-ok", parts.join(" and ") + " found.");
+                }
+            });
         }
 
         function cancelBooking(id) {
@@ -144,11 +209,11 @@
                     if (result.error) {
                         showMessage("message-error", result.error);
                     }
-                    loadBookings();
+                    loadAll();
                 });
         }
 
-        loadBookings();
+        loadAll();
     </script>
 
 </body>

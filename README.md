@@ -27,7 +27,7 @@ python3 -m venv .venv
 | Login | `frontend/login.html` | Log in with phone + password, or create an account |
 | Book | `frontend/book.html` | Pick a date and book (name/phone come from the account) |
 | My Bookings | `frontend/bookings.html` | Your own bookings, cancel one |
-| AI Troubleshooter | `frontend/ai.html` | Writes a complaint, asks questions, gives a diagnosis |
+| AI Troubleshooter | `frontend/ai.html` | Chat with **Jev**: describe the problem, get possible causes |
 | Account | `frontend/account.html` | Shows the logged-in user, log out |
 
 ## Login system
@@ -79,26 +79,64 @@ python3 -m venv .venv
 | GET | `/api/me` | who is logged in (or `user: null`) |
 | POST | `/api/bookings` | create a booking (must be logged in) |
 | GET | `/api/bookings` | your own bookings (must be logged in) |
+| GET | `/api/escalations` | your own escalation cases, shown under My Bookings |
 | POST | `/api/bookings/<id>/cancel` | cancel one of your bookings |
-| GET | `/api/ai/categories` | the 3 problem categories |
-| POST | `/api/ai/start` | complaint text → category + questions |
-| GET | `/api/ai/questions/<category>` | questions of a category |
-| POST | `/api/ai/diagnose` | answers → problem + solution |
+| POST | `/api/jev/message` | send one chat message to Jev (must be logged in) |
+| GET | `/api/jev/history` | your own conversation history |
+| POST | `/api/jev/reset` | clear your conversation and start fresh |
+| POST | `/api/jev/escalate` | save your chat + description as a technician case |
 
-## How the AI works
+## How Jev (the AI) works
 
-It is a **rule-based expert system** (no machine learning, no model, no API).
+Jev is a **conversational troubleshooting assistant**: you describe the problem
+in your own words (English or Roman Urdu), it asks short follow-up questions
+one at a time, and when it is reasonably sure it names a **possible** cause —
+never a confirmed fault.
 
-1. The user writes a complaint: "My AC is not cooling".
-2. `detect_category()` looks for keywords and finds `ac`.
-3. The app sends that category's questions as data (`QUESTIONS`).
-4. The user answers Yes/No.
-5. The inference engine in `api_ai_diagnose()` checks every rule in `RULES`:
-   a rule fires only if **all** of its conditions are answered "yes".
-6. If several rules fire, the most specific one (most conditions) wins.
-7. If no rule fires, the generic `FALLBACK` advice is returned.
+The clever part is how the work is divided (`jev.py`):
 
-To add a rule, add one dictionary to `RULES` in `ai_rules.py` — no code change needed.
+1. **Jev (jev-1.14) is a decision model** — it never writes sentences. Each
+   turn the whole conversation goes to it as `state`, with two typed
+   multiple-choice questions: *which area of the home* (AC / electrics /
+   plumbing) and *which specific problem* (the matching 22 scenarios).
+   It answers with the best option, a probability for every option, and a
+   confidence value.
+2. **Python is the boss**:
+   - only an option that is a real catalogue ID, with confidence above a
+     fixed threshold, counts as a match;
+   - the cause / what-to-do / professional-help / urgency info is taken
+     **from the catalogue itself**, the model never writes repair advice;
+   - when Jev is unsure, Python asks the user one short follow-up question
+     (or offers the two leading guesses A/B) — one question at a time;
+   - a deterministic **emergency gate** (`fresh_emergency()`) runs before
+     Jev: gas smell, sparks, shocks, water near electrics etc. get fixed
+     safety instructions, and it understands negation ("I do not smell gas");
+   - after several turns without a confident match, Python gives the
+     catalogue's generic fallback advice and points to Escalate.
+3. **Safety first**: the emergency gate cannot be overridden by the model.
+4. **Privacy**: the whole conversation is stored in the `messages` table
+   with your `user_id` — only you can read it (not in the session cookie,
+   which is small and only signed, not encrypted).
+5. **Escalation**: the "Escalate Issue" button is always next to the input.
+   It saves your complaint, the chat transcript and your extra description
+   in the `escalations` table as a case for a technician.
+6. **If the API is down**: Jev shows "temporarily unavailable", the
+   conversation stays intact and you can retry — there is deliberately no
+   old Yes/No questionnaire fallback.
+
+`ai_rules.py` (the old questionnaire) is kept only as a rollback option;
+the live flow uses `ai_rules_newer.py`.
+
+### Jev configuration
+
+The model call needs three environment variables (never hard-coded, never
+sent to the browser, not in Git):
+
+- `JEV_API_KEY` — the provider key
+- `JEV_BASE_URL` — the chat endpoint
+- `JEV_MODEL` — the model name, e.g. `jev-1.14`
+
+In Fish: `set -x JEV_API_KEY your-key` before starting the app.
 
 ## Notes
 
@@ -115,6 +153,9 @@ To add a rule, add one dictionary to `RULES` in `ai_rules.py` — no code change
 - Set the environment variable `SECRET_KEY` in the Vercel project settings
   (a long random string). Without it, every instance invents its own key
   and logins stop working between requests.
+- Jev needs its three environment variables there too: `JEV_API_KEY`,
+  `JEV_BASE_URL`, `JEV_MODEL`. Without the key, the chat politely says
+  Jev is temporarily unavailable.
 - Be honest in the report: the Vercel database is temporary — bookings can
   disappear when a fresh instance starts. For real use, host on Render or
   PythonAnywhere, or use a hosted database.

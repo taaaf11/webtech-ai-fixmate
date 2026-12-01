@@ -670,3 +670,83 @@ legend {
 .footer a {
     color: #f8e7c2;
 }
+
+/* ---------- Jev chat ---------- */
+
+.chat-panel {
+    background-color: #fffdf7;
+    border: 1px solid #e8decb;
+    border-radius: 22px;
+    box-shadow: 0 10px 24px rgba(38, 34, 28, 0.08);
+}
+
+.chat-messages {
+    height: 420px;
+    overflow-y: auto;
+    padding: 18px;
+}
+
+/* chat bubbles use floats, like the Lab 07 layout */
+.bubble {
+    max-width: 78%;
+    padding: 10px 14px;
+    border-radius: 16px;
+    margin-bottom: 10px;
+    font-size: 0.95rem;
+    clear: both;
+}
+
+.bubble-user {
+    background-color: #26221c;
+    color: #fffdf7;
+    float: right;
+}
+
+.bubble-jev {
+    background-color: #f7f1e6;
+    border: 1px solid #e8decb;
+    float: left;
+}
+
+.bubble-scenario {
+    background-color: #26221c;
+    color: #fffdf7;
+    border: none;
+}
+
+.bubble-emergency {
+    background-color: #fdf1ec;
+    border: 2px solid #c0392b;
+    color: #8c3b25;
+    float: none;
+    max-width: 100%;
+}
+
+.chat-typing {
+    padding: 0 18px 12px;
+    color: #6f6555;
+    font-weight: 700;
+}
+
+/* escalate button, text field, send button in one grid row */
+.chat-input-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    align-items: center;
+    margin-top: 12px;
+}
+
+.chat-input {
+    width: 100%;
+    border: 1px solid #e8decb;
+    background-color: #fffdf7;
+    border-radius: 999px;
+    padding: 11px 18px;
+    font-family: inherit;
+    font-size: 1rem;
+}
+
+.chat-input:focus {
+    outline: 2px solid #f0a830;
+}

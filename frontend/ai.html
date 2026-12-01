@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>FixMate - AI Home Troubleshooter</title>
+    <title>FixMate - Jev, your troubleshooting assistant</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
@@ -39,52 +39,45 @@
         </div>
     </header>
 
-    <!-- ===== Troubleshooter ===== -->
+    <!-- ===== Jev chat ===== -->
     <section class="section">
         <div class="container">
-            <span class="badge">🤖 Instant help, no wait</span>
-            <h1 class="page-title">AI Home Troubleshooter ✦</h1>
-            <p class="hero-text">Describe your problem, answer a few questions, and get a possible cause and fix.</p>
+            <span class="badge">🤖 Jev — talk naturally, English or Roman Urdu</span>
+            <h1 class="page-title">AI Troubleshooter</h1>
+            <p class="hero-text">Describe what is wrong at home. Jev asks a few questions and suggests possible causes — never confirmed faults.</p>
 
-            <div class="ai-panel">
-                <div class="ai-panel-head">
-                    <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
-                        <path d="M24 13 v-5" stroke="#F0A830" stroke-width="3" stroke-linecap="round"/>
-                        <circle cx="24" cy="6" r="3" fill="#F0A830"/>
-                        <rect x="8" y="13" width="32" height="26" rx="10" fill="#FFFDF7"/>
-                        <circle cx="18" cy="25" r="3.2" fill="#26221C"/>
-                        <circle cx="30" cy="25" r="3.2" fill="#26221C"/>
-                        <path d="M19 32 q5 4 10 0" stroke="#26221C" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-                    </svg>
-                    <div>
-                        <h3 class="ai-panel-title">What is wrong at home?</h3>
-                        <p class="ai-panel-text">Tell us in your own words, or pick a category below.</p>
-                    </div>
-                </div>
-
-                <form class="ai-form" id="ai-form">
-                    <input class="ai-input" id="complaint-input" type="text" placeholder="e.g. My AC is not cooling...">
-                    <button class="ai-submit" id="start-button" type="submit" aria-label="Ask the assistant">→</button>
-                </form>
-
-                <div class="ai-divider"><span class="ai-line"></span><span class="ai-or">or</span><span class="ai-line"></span></div>
-
-                <div class="ai-quick-row">
-                    <button class="ai-quick" type="button" onclick="startWithCategory('ac')">AC Problem</button>
-                    <button class="ai-quick" type="button" onclick="startWithCategory('electrician')">Electrical Issue</button>
-                    <button class="ai-quick" type="button" onclick="startWithCategory('plumber')">Plumbing Issue</button>
-                </div>
+            <div class="chat-panel">
+                <div class="chat-messages" id="chat-messages"></div>
+                <p class="chat-typing" id="chat-typing" hidden>Jev is thinking…</p>
             </div>
 
-            <p class="message message-error" id="ai-message" hidden></p>
-
-            <div id="questions-box" hidden>
-                <h2 class="section-title" id="questions-title"></h2>
-                <div id="question-list"></div>
-                <button class="button" id="diagnose-button" type="button">Get Diagnosis →</button>
+            <div class="chat-input-row">
+                <button class="button button-dark" id="escalate-button" type="button">Escalate Issue</button>
+                <input class="chat-input" id="chat-input" type="text"
+                       placeholder="e.g. My AC chal rahi hai but room thanda nahi ho raha">
+                <button class="button" id="send-button" type="button">Send →</button>
+                <button class="button button-dark" id="reset-button" type="button"
+                        title="Clear the conversation and start a new one">New</button>
             </div>
 
-            <div class="result-card" id="result-box" hidden></div>
+            <p class="message message-error" id="chat-error" hidden></p>
+
+            <!-- escalation form (opens under the chat; the button above stays visible) -->
+            <div class="form-card" id="escalation-box" hidden>
+                <h3 class="section-title">Escalate to a human</h3>
+                <p class="hero-text">The conversation so far is attached automatically. Tell us a little more:</p>
+                <div class="field">
+                    <label class="label" for="esc-description">Describe the issue in more detail</label>
+                    <textarea class="input" id="esc-description" rows="4" required
+                              placeholder="What exactly happens, since when, what you already tried..."></textarea>
+                </div>
+                <div class="field">
+                    <label class="label" for="esc-notes">Extra notes (optional)</label>
+                    <textarea class="input" id="esc-notes" rows="2"></textarea>
+                </div>
+                <button class="button" id="escalate-submit" type="button">Submit escalation →</button>
+                <button class="button button-dark" id="escalate-cancel" type="button">Back to chat</button>
+            </div>
         </div>
     </section>
 
@@ -92,122 +85,230 @@
     <footer class="footer">
         <div class="container">
             <p class="footer-brand">FixMate — Your Home. Our Care.</p>
-            <p class="footer-note">The troubleshooter is a rule-based expert system, not a chatbot.</p>
+            <p class="footer-note">Jev suggests possible causes from a fixed knowledge base — never confirmed faults.</p>
         </div>
     </footer>
 
     <script>
-        // The AI flow, step by step:
-        //   1. the complaint goes to POST /api/ai/start
-        //   2. the backend guesses the category and returns the questions
-        //   3. the answers go to POST /api/ai/diagnose
-        //   4. the backend matches the answers against its rules
-        var currentCategory = "";
-        var aiMessage = document.getElementById("ai-message");
-        var questionsBox = document.getElementById("questions-box");
-        var resultBox = document.getElementById("result-box");
-        var complaintInput = document.getElementById("complaint-input");
+        var chatMessages = document.getElementById("chat-messages");
+        var chatInput = document.getElementById("chat-input");
+        var chatTyping = document.getElementById("chat-typing");
+        var chatError = document.getElementById("chat-error");
+        var lastScenarioId = null;
+        var busy = false;
 
-        // --- step 1 + 2: send the complaint text ---
-        function startWithText(text) {
-            fetch("/api/ai/start", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ text: text })
-            })
-            .then(function (response) { return response.json(); })
-            .then(function (data) {
-                if (data.error) {
-                    aiMessage.hidden = false;
-                    aiMessage.textContent = data.error;
-                } else {
-                    aiMessage.hidden = true;
-                    showQuestions(data.category, data.questions);
-                }
-            });
+        function showChatError(text) {
+            chatError.hidden = false;
+            chatError.textContent = text;
         }
 
-        // --- step 2, the other way round: category chosen directly ---
-        function startWithCategory(category) {
-            fetch("/api/ai/questions/" + category)
-                .then(function (response) { return response.json(); })
-                .then(function (data) {
-                    aiMessage.hidden = true;
-                    showQuestions(data.category, data.questions);
+        function hideChatError() {
+            chatError.hidden = true;
+        }
+
+        function scrollToBottom() {
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function addBubble(text, kind) {
+            var bubble = document.createElement("div");
+            bubble.className = "bubble " + kind;
+            bubble.textContent = text;
+            chatMessages.appendChild(bubble);
+            scrollToBottom();
+        }
+
+        // a scenario match is rendered with the facts from the knowledge base
+        function addScenarioBubble(scenario, scenarioId) {
+            var bubble = document.createElement("div");
+            bubble.className = "bubble bubble-jev bubble-scenario";
+
+            var level = scenario.urgency === "emergency" ? "emergency" : scenario.urgency;
+            var urgencyLabel = level.charAt(0).toUpperCase() + level.slice(1);
+
+            bubble.innerHTML =
+                '<p class="result-label">Possible problem</p>' +
+                '<p><strong>' + scenario.problem + "</strong> (" + scenario.category_label + ')</p>' +
+                '<p class="result-label">Possible cause</p>' +
+                "<p>" + scenario.likely_cause + "</p>" +
+                '<p class="result-label">What you can do</p>' +
+                "<p>" + scenario.what_to_do + "</p>" +
+                '<p class="result-label">Professional help</p>' +
+                "<p>" + scenario.professional_help + "</p>" +
+                '<span class="urgency-chip urgency-' + level + '">Urgency: ' + urgencyLabel + "</span>" +
+                '<p class="result-note">This is a possible cause, not a confirmed fault.</p>';
+
+            chatMessages.appendChild(bubble);
+            scrollToBottom();
+        }
+
+        function setBusy(state) {
+            busy = state;
+            chatTyping.hidden = !state;
+            document.getElementById("send-button").disabled = state;
+            if (state) { scrollToBottom(); }
+        }
+
+        function handleAuthFailure() {
+            showChatError("Your session ended. Redirecting to login…");
+            setTimeout(function () { window.location.href = "login.html"; }, 1500);
+        }
+
+        function sendMessage() {
+            var message = chatInput.value.trim();
+            if (message === "" || busy) { return; }
+
+            hideChatError();
+            addBubble(message, "bubble-user");
+            chatInput.value = "";
+            setBusy(true);
+
+            fetch("/api/jev/message", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message: message })
+            })
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    return { ok: response.ok, status: response.status, data: data };
                 });
+            })
+            .then(function (res) {
+                setBusy(false);
+                if (res.status === 401) { handleAuthFailure(); return; }
+                if (!res.ok || res.data.error) {
+                    // API down, timeout, bad response — the conversation stays,
+                    // the user simply sends the message again
+                    showChatError(res.data.error || "Jev is temporarily unavailable. Please try again.");
+                    return;
+                }
+                addBubble(res.data.reply, res.data.is_emergency ? "bubble-jev bubble-emergency" : "bubble-jev");
+                if (res.data.scenario) {
+                    lastScenarioId = res.data.scenario_id;
+                    addScenarioBubble(res.data.scenario, res.data.scenario_id);
+                }
+            })
+            .catch(function () {
+                setBusy(false);
+                showChatError("Could not reach the server. Please check your connection and try again.");
+            });
         }
 
-        function showQuestions(category, questions) {
-            currentCategory = category;
-            resultBox.hidden = true;
-            questionsBox.hidden = false;
-            document.getElementById("questions-title").textContent =
-                "Answer these " + questions.length + " questions";
-
-            var list = document.getElementById("question-list");
-            list.innerHTML = "";
-
-            for (var i = 0; i < questions.length; i++) {
-                var question = questions[i];
-                var block = document.createElement("div");
-                block.className = "question-card";
-
-                block.innerHTML =
-                    '<p class="question-text">' + (i + 1) + ". " + question.text + '</p>' +
-                    '<label class="answer-option"><input type="radio" name="' + question.id + '" value="yes"> Yes</label>' +
-                    '<label class="answer-option"><input type="radio" name="' + question.id + '" value="no" checked> No</label>';
-
-                list.appendChild(block);
+        // ---------- escalation (button always visible next to the input) ----------
+        document.getElementById("escalate-button").addEventListener("click", function () {
+            var box = document.getElementById("escalation-box");
+            box.hidden = !box.hidden;
+            if (!box.hidden) {
+                document.getElementById("esc-description").focus();
+                scrollToBottom();
             }
+        });
 
-            questionsBox.scrollIntoView();
-        }
+        document.getElementById("escalate-cancel").addEventListener("click", function () {
+            document.getElementById("escalation-box").hidden = true;
+        });
 
-        // --- step 3 + 4: send the answers, show the result ---
-        document.getElementById("diagnose-button").addEventListener("click", function () {
-            var answers = {};
-            var inputs = document.querySelectorAll("#question-list input:checked");
-
-            for (var i = 0; i < inputs.length; i++) {
-                answers[inputs[i].name] = inputs[i].value;
+        document.getElementById("escalate-submit").addEventListener("click", function () {
+            var description = document.getElementById("esc-description").value.trim();
+            if (description.length < 5) {
+                showChatError("Please describe the issue in a little more detail.");
+                return;
             }
-
-            fetch("/api/ai/diagnose", {
+            setBusy(true);
+            fetch("/api/jev/escalate", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ category: currentCategory, answers: answers })
+                body: JSON.stringify({
+                    description: description,
+                    notes: document.getElementById("esc-notes").value,
+                    scenario_id: lastScenarioId
+                })
             })
-            .then(function (response) { return response.json(); })
-            .then(function (data) {
-                resultBox.hidden = false;
-                resultBox.innerHTML =
-                    '<p class="result-label">Possible problem</p>' +
-                    '<p class="result-text">' + data.problem + '</p>' +
-                    '<p class="result-label">What to do</p>' +
-                    '<p class="result-text">' + data.solution + '</p>' +
-                    '<p class="result-note">Matched ' + data.matched_conditions + ' of ' +
-                    data.total_questions + ' conditions.</p>';
-                resultBox.scrollIntoView();
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    return { ok: response.ok, status: response.status, data: data };
+                });
+            })
+            .then(function (res) {
+                setBusy(false);
+                if (res.status === 401) { handleAuthFailure(); return; }
+                if (!res.ok || res.data.error) {
+                    showChatError(res.data.error || "The escalation could not be saved. Please try again.");
+                    return;
+                }
+                document.getElementById("escalation-box").hidden = true;
+                hideChatError();   // any old warning goes away once it is recorded
+                addBubble("Escalation #" + res.data.id + " saved ✅ " + res.data.message, "bubble-jev");
             });
         });
 
-        // pressing Enter in the input works like pressing the arrow button
-        document.getElementById("ai-form").addEventListener("submit", function (event) {
-            event.preventDefault();
-            startWithText(complaintInput.value);
+        document.getElementById("send-button").addEventListener("click", sendMessage);
+        chatInput.addEventListener("keydown", function (event) {
+            if (event.key === "Enter") { sendMessage(); }
         });
 
-        // The home page sends people here as ai.html?text=... or
-        // ai.html?category=... — if so, start that flow right away.
-        var params = new URLSearchParams(window.location.search);
-        var urlCategory = params.get("category");
-        var urlText = params.get("text");
+        // start a fresh conversation (clears only this user's messages)
+        document.getElementById("reset-button").addEventListener("click", function () {
+            if (busy) { return; }
+            fetch("/api/jev/reset", { method: "POST" })
+                .then(function () {
+                    chatMessages.innerHTML = "";
+                    lastScenarioId = null;
+                    hideChatError();
+                    addBubble(
+                        "Fresh start 🌱 What is the problem now?",
+                        "bubble-jev"
+                    );
+                });
+        });
 
-        if (urlCategory) {
-            startWithCategory(urlCategory);
-        } else if (urlText) {
-            complaintInput.value = urlText;
-            startWithText(urlText);
+        // ---------- on page load ----------
+        // Not logged in? The page redirects; the server also checks every
+        // Jev route independently, so hiding the chat is not the security.
+        fetch("/api/me")
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                if (!data.user) {
+                    window.location.href = "login.html";
+                    return;
+                }
+                // restore the conversation after a reload or a new login
+                fetch("/api/jev/history")
+                    .then(function (response) { return response.json(); })
+                    .then(function (historyData) {
+                        var items = historyData.messages || [];
+                        if (items.length === 0) {
+                            addBubble(
+                                "Hi! I am Jev 🤖 Tell me what is wrong at home — for example " +
+                                "\"my AC is not cooling\" or \"paani ki motor nahi chal rahi\".",
+                                "bubble-jev"
+                            );
+                            return;
+                        }
+                        items.forEach(function (item) {
+                            addBubble(item.content, item.role === "user" ? "bubble-user" : "bubble-jev");
+                        });
+                        scrollToBottom();
+                    });
+            });
+
+        // a complaint typed on the home page arrives in the URL
+        // (index.html links here with ?text= or ?category=)
+        var query = window.location.search;
+        if (query) {
+            var complaint = "";
+            if (query.indexOf("text=") !== -1) {
+                complaint = decodeURIComponent(query.split("text=")[1]);
+            } else if (query.indexOf("category=") !== -1) {
+                var kind = query.split("category=")[1];
+                if (kind === "ac") { complaint = "My AC is not working properly."; }
+                if (kind === "electrician") { complaint = "I have an electrical problem at home."; }
+                if (kind === "plumber") { complaint = "I have a plumbing problem at home."; }
+            }
+            if (complaint) {
+                chatInput.value = complaint;
+                chatInput.focus();
+            }
         }
     </script>
 
