@@ -1,4 +1,5 @@
 import os
+import secrets
 import sqlite3
 
 from flask import Flask, jsonify, request, send_from_directory, session
@@ -17,7 +18,11 @@ app = Flask(__name__, static_folder="frontend", static_url_path="")
 
 # A secret key lets Flask sign the session cookie, so a visitor cannot
 # forge a "logged in" session by editing the cookie in the browser.
-app.secret_key = "2946166ede6ca7fad46bad1ed9b6e588b50b290e643e91d746bc245166ac00fc"
+# The key is NOT written in the code: set it with an environment variable
+# when you deploy, and if none is set a fresh random key is made each
+# start (everyone simply has to log in again after a restart — fine for
+# development).
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
 
 # ------------------------------------------------------------
