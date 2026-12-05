@@ -138,6 +138,12 @@ sent to the browser, not in Git):
 
 In Fish: `set -x JEV_API_KEY your-key` before starting the app.
 
+New to the project? Start with **DOCUMENTATION.md** — the full guide in
+simple words (what FixMate does, how to run it, how Jev works, database,
+API, safety, known limits, demo script). **TOUR.md** walks through the
+code technology by technology — where HTML, CSS, JavaScript, SQLite and
+Flask are each used, and what exactly they do there.
+
 ## Notes
 
 - Booking and "my bookings" now require being logged in (the phone-number
