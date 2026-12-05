@@ -92,7 +92,25 @@ def setup_database():
         )
     """)
 
-    # the escalations table may pre-date the chat transcript column
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS escalations (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id       INTEGER,
+            complaint     TEXT NOT NULL,
+            category      TEXT,
+            answers       TEXT,
+            candidates    TEXT,
+            description   TEXT NOT NULL,
+            notes         TEXT,
+            contact_name  TEXT,
+            contact_phone TEXT,
+            status        TEXT NOT NULL DEFAULT 'Open',
+            created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+            transcript    TEXT
+        )
+    """)
+
+    # older database files may pre-date the chat transcript column
     escalation_columns = [row[1] for row in conn.execute("PRAGMA table_info(escalations)")]
     if "transcript" not in escalation_columns:
         conn.execute("ALTER TABLE escalations ADD COLUMN transcript TEXT")
